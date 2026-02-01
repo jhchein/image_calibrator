@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Color Calibration Card - A4</title>
+    <style>
+        @page {
+            size: A4 portrait;
+            margin: 0;
+        }
+        
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            width: 210mm;
+            height: 297mm;
+            margin: 0 auto;
+            background: white;
+            font-family: 'Segoe UI', Arial, sans-serif;
+            font-size: 8pt;
+        }
+        
+        .card {
+            width: 210mm;
+            height: 297mm;
+            padding: 10mm;
+            position: relative;
+            display: flex;
+            flex-direction: column;
+        }
+        
+        /* ArUco marker containers */
+        .marker-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+        }
+        
+        .marker-row.bottom {
+            margin-top: auto;
+        }
+        
+        .marker {
+            width: 50mm;
+            height: 50mm;
+        }
+        
+        .marker img {
+            width: 100%;
+            height: 100%;
+            image-rendering: pixelated;
+            image-rendering: crisp-edges;
+        }
+        
+        .marker-label {
+            text-align: center;
+            font-size: 6pt;
+            color: #999;
+            margin-top: 1mm;
+        }
+        
+        /* Patch area */
+        .patches-container {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            padding: 10mm 0;
+        }
+        
+        .patch-section {
+            margin: 6mm 0;
+            text-align: center;
+        }
+        
+        .patch-section h3 {
+            font-size: 10pt;
+            font-weight: 600;
+            margin-bottom: 4mm;
+            color: #333;
+            letter-spacing: 0.5mm;
+        }
+        
+        .patch-row {
+            display: flex;
+            justify-content: center;
+            gap: 4mm;
+        }
+        
+        .patch {
+            width: 28mm;
+            height: 28mm;
+            border: 0.3mm solid #ccc;
+            display: flex;
+            flex-direction: column;
+            justify-content: flex-end;
+            align-items: center;
+            padding-bottom: 1.5mm;
+        }
+        
+        .patch.large {
+            width: 40mm;
+            height: 40mm;
+        }
+        
+        .patch-label {
+            font-size: 5.5pt;
+            text-align: center;
+            line-height: 1.3;
+            background: rgba(255,255,255,0.85);
+            padding: 0.5mm 1.5mm;
+            border-radius: 0.5mm;
+        }
+        
+        .patch.dark .patch-label {
+            color: #ddd;
+            background: rgba(0,0,0,0.6);
+        }
+        
+        /* Neutral patches - sRGB values */
+        .patch-black { background-color: rgb(30, 30, 30); }
+        .patch-dark-gray { background-color: rgb(90, 90, 90); }
+        .patch-mid-gray { background-color: rgb(128, 128, 128); }
+        .patch-light-gray { background-color: rgb(192, 192, 192); }
+        .patch-white { background-color: rgb(255, 255, 255); border-color: #aaa; }
+        
+        /* Color patches - approximate sRGB values */
+        .patch-warm-orange { background-color: rgb(230, 150, 80); }
+        .patch-cool-cyan { background-color: rgb(80, 180, 200); }
+        .patch-tan { background-color: rgb(200, 175, 145); }
+        .patch-slate { background-color: rgb(140, 155, 175); }
+        
+        /* Footer info */
+        .info {
+            text-align: center;
+            font-size: 7pt;
+            color: #666;
+            margin-top: 8mm;
+            line-height: 1.6;
+        }
+        
+        .info strong {
+            color: #333;
+        }
+        
+        @media print {
+            body {
+                -webkit-print-color-adjust: exact;
+                print-color-adjust: exact;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="card">
+        <!-- Top markers -->
+        <div class="marker-row">
+            <div>
+                <div class="marker" id="marker-0">
+                    <img src="aruco_0.png" alt="ArUco ID 0">
+                </div>
+                <div class="marker-label">ID 0</div>
+            </div>
+            <div>
+                <div class="marker" id="marker-1">
+                    <img src="aruco_1.png" alt="ArUco ID 1">
+                </div>
+                <div class="marker-label">ID 1</div>
+            </div>
+        </div>
+        
+        <!-- Central patches area -->
+        <div class="patches-container">
+            <div class="patch-section">
+                <h3>NEUTRAL SCALE</h3>
+                <div class="patch-row">
+                    <div class="patch patch-black dark">
+                        <span class="patch-label">Black<br>(30,30,30)</span>
+                    </div>
+                    <div class="patch patch-dark-gray dark">
+                        <span class="patch-label">Dk Gray<br>(90,90,90)</span>
+                    </div>
+                    <div class="patch patch-mid-gray">
+                        <span class="patch-label">Mid Gray<br>(128,128,128)</span>
+                    </div>
+                    <div class="patch patch-light-gray">
+                        <span class="patch-label">Lt Gray<br>(192,192,192)</span>
+                    </div>
+                    <div class="patch patch-white">
+                        <span class="patch-label">White<br>(255,255,255)</span>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="patch-section">
+                <h3>COLOR REFERENCES</h3>
+                <div class="patch-row">
+                    <div class="patch large patch-warm-orange">
+                        <span class="patch-label">Warm<br>(230,150,80)</span>
+                    </div>
+                    <div class="patch large patch-cool-cyan">
+                        <span class="patch-label">Cool<br>(80,180,200)</span>
+                    </div>
+                    <div class="patch large patch-tan">
+                        <span class="patch-label">Tan<br>(200,175,145)</span>
+                    </div>
+                    <div class="patch large patch-slate">
+                        <span class="patch-label">Slate<br>(140,155,175)</span>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="info">
+                <p><strong>Image Calibrator Card v2.0</strong></p>
+                <p>ArUco 4×4_50 Dictionary | Marker IDs: 0, 1, 2, 3</p>
+                <p>Print at 100% scale on A4. Do not resize.</p>
+                <p>Gray values are sRGB reference. Colors are approximate until measured.</p>
+            </div>
+        </div>
+        
+        <!-- Bottom markers -->
+        <div class="marker-row bottom">
+            <div>
+                <div class="marker" id="marker-2">
+                    <img src="aruco_2.png" alt="ArUco ID 2">
+                </div>
+                <div class="marker-label">ID 2</div>
+            </div>
+            <div>
+                <div class="marker" id="marker-3">
+                    <img src="aruco_3.png" alt="ArUco ID 3">
+                </div>
+                <div class="marker-label">ID 3</div>
+            </div>
+        </div>
+    </div>
+</body>
+</html>
