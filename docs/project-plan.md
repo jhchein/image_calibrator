@@ -140,31 +140,45 @@ _Note: These findings apply to the obsolete edge-based v1.0 card. The ArUco v2.0
 
 ---
 
-### Phase 2: Core Library (Current)
+### Phase 2: Core Library (Complete)
 
 Build the calibration library with ArUco-based detection and color correction.
 
 #### Tasks
 
-- [ ] **2.1** Update `models.py` for ArUco architecture
-  - Add `MarkerDetection`, `CardDetection` dataclasses
-  - Update `PatchMeasurement` for 9-patch card
-  - Remove obsolete orientation/gradient types
-- [ ] **2.2** Implement ArUco detection module (`detection.py`)
+- [x] **2.1** Update `models.py` for ArUco architecture
+  - Added `MarkerDetection`, `CardDetection` dataclasses
+  - Updated `PatchMeasurement` for 9-patch card
+  - Removed obsolete orientation/gradient types
+- [x] **2.2** Implement ArUco detection module (`detection.py`)
   - `detect_card()` — find ArUco markers, compute card quad
   - `extract_card()` — perspective transform to 800×1131
-  - `sample_patches()` — sample 9 patches at fixed positions
-  - 3-marker fallback (infer 4th corner)
-- [ ] **2.3** Implement color correction module (`correction.py`)
+  - `sample_patches()` — sample 9 patches at calibrated positions
+  - 3-marker fallback (infer 4th corner via parallelogram geometry)
+- [x] **2.3** Implement color correction module (`correction.py`)
   - `compute_correction()` — 5-point per-channel curves from neutral patches
   - `apply_correction()` — LUT-based image correction
-- [ ] **2.4** Implement pipeline orchestration (`calibrate.py`)
+- [x] **2.4** Implement pipeline orchestration (`calibrate.py`)
   - `calibrate()` — detect → sample → correct
-- [ ] **2.5** Implement error handling
+  - `save_result()` — write corrected image to file
+- [x] **2.5** Implement error handling
   - Card not found (<3 markers)
-  - Patch clipping/anomalies
-- [ ] **2.6** Unit tests for detection and correction
-- [ ] **2.7** Integration test on sample images
+  - Patch anomaly detection (overexposed, underexposed, non-monotonic)
+- [x] **2.6** Unit tests for detection and correction
+  - 36 tests covering detection, correction, calibration
+- [x] **2.7** Integration test on sample images
+  - 6/6 sample images processed successfully
+
+#### Patch Position Calibration (2026-02-02)
+
+Patch positions measured from actual extracted card image:
+
+| Row | First X | Spacing | Y |
+|-----|---------|---------|---|
+| Neutral (5 patches) | 0.164 | 0.169 | 0.379 |
+| Color (4 patches) | 0.154 | 0.231 | 0.577 |
+
+Sample size: 40×40 pixels per patch.
 
 #### Dependencies
 

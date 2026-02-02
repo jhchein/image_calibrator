@@ -200,25 +200,28 @@ card_image = cv2.warpPerspective(image, matrix, (CANONICAL_WIDTH, CANONICAL_HEIG
 
 ### Patch Positions
 
-Positions in canonical space (to be measured from printed card):
+Positions in canonical space (800 × 1131 pixels), measured from actual printed card (2026-02-02):
 
 ```python
-# Placeholder positions as (x_fraction, y_fraction) of card
-# These should be calibrated against the actual printed card
+# Measured from extracted card image
+# Neutral row: patch width ~115px, spacing ~135px, y ~429px
+# Color row: patch width ~165px, spacing ~185px, y ~653px
 PATCH_POSITIONS = {
-    # Neutral row (y ≈ 0.44)
-    "black":      (0.27, 0.44),
-    "dark_gray":  (0.38, 0.44),
-    "mid_gray":   (0.50, 0.44),
-    "light_gray": (0.62, 0.44),
-    "white":      (0.73, 0.44),
-    # Color row (y ≈ 0.62)
-    "warm":       (0.31, 0.62),
-    "cool":       (0.44, 0.62),
-    "tan":        (0.56, 0.62),
-    "slate":      (0.69, 0.62),
+    # Neutral row: first center at x=131.5px, spacing=135px, y=429px
+    "black":      (0.164, 0.379),
+    "dark_gray":  (0.333, 0.379),
+    "mid_gray":   (0.502, 0.379),
+    "light_gray": (0.671, 0.379),
+    "white":      (0.839, 0.379),
+    # Color row: first center at x=123px, spacing=185px, y=653px
+    "warm":       (0.154, 0.577),
+    "cool":       (0.385, 0.577),
+    "tan":        (0.616, 0.577),
+    "slate":      (0.847, 0.577),
 }
 ```
+
+**Patch sample size**: 40×40 pixels (20px radius from center).
 
 ### `sample_patches()` - Extract RGB Measurements
 
@@ -343,7 +346,7 @@ uv run python scripts/probe_aruco.py samples/
 
 ---
 
-## Open Questions
+## Resolved Questions (2026-02-02)
 
-1. **Patch positions**: Exact positions to be measured from printed card or calculated from HTML dimensions.
-2. **Patch sample size**: Current assumption is ~20px radius. May need adjustment based on printed patch sizes.
+1. **Patch positions**: Measured from actual extracted card image. See PATCH_POSITIONS above.
+2. **Patch sample size**: Set to 40×40 pixels (PATCH_SAMPLE_SIZE = 40).
