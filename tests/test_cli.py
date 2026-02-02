@@ -311,10 +311,7 @@ class TestBatchMode:
         """--output (-o) errors when input is directory."""
         (tmp_path / "photo.jpg").touch()
 
-        monkeypatch.setattr(
-            sys, "argv",
-            ["image-calibrator", str(tmp_path), "-o", str(tmp_path / "out.jpg")]
-        )
+        monkeypatch.setattr(sys, "argv", ["image-calibrator", str(tmp_path), "-o", str(tmp_path / "out.jpg")])
         exit_code = main()
 
         assert exit_code == 2
@@ -324,10 +321,7 @@ class TestBatchMode:
         input_path = tmp_path / "photo.jpg"
         input_path.touch()
 
-        monkeypatch.setattr(
-            sys, "argv",
-            ["image-calibrator", str(input_path), "--output-dir", str(tmp_path)]
-        )
+        monkeypatch.setattr(sys, "argv", ["image-calibrator", str(input_path), "--output-dir", str(tmp_path)])
         exit_code = main()
 
         assert exit_code == 2

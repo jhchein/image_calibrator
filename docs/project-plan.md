@@ -316,13 +316,119 @@ Failed:
 
 Expose calibration as an MCP tool for agent/LLM invocation.
 
+#### Architecture Decision
+
+Use the **self-hosted MCP SDK** approach (not Azure Functions MCP extension) for portability:
+- Same code runs locally (stdio) and in Azure (streamable-http)
+- No vendor lock-in
+- Uses official `mcp` Python SDK
+
+#### Transport Strategy
+
+| Mode | Transport | Use Case |
+|------|-----------|----------|
+| Local (stdio) | stdio | CLI tools, VS Code, GitHub Copilot |
+| Azure Function | streamable-http (stateless) | Cloud deployment, API access |
+
 #### Tasks
 
-- [ ] **4.1** Design MCP tool schema (input/output)
-- [ ] **4.2** Implement MCP server wrapper
-- [ ] **4.3** Handle image input (base64, file path, URL)
-- [ ] **4.4** Structured error responses
-- [ ] **4.5** Local testing with MCP client
+- [ ] **4.1** Add `mcp[cli]` to optional dependencies
+- [ ] **4.2** Implement `mcp_server.py` with `calibrate_image` tool
+- [ ] **4.3** Handle base64 input/output with cv2
+- [ ] **4.4** Add `--http` flag for transport selection
+- [ ] **4.5** Add entry point `image-calibrator-mcp`
+- [ ] **4.6** Test locally with MCP Inspector
+- [ ] **4.7** Add Azure Functions scaffolding (function_app.py, host.json)
+
+#### Tool Schema
+
+```json
+{
+  "name": "calibrate_image",
+  "description": "Normalize an image using a reference color card",
+  "inputSchema": {
+    "type": "object",
+    "properties": {
+      "image_base64": {
+        "type": "string",
+        "description": "Base64-encoded image data (JPEG or PNG)"
+      },
+      "image_path": {
+        "type": "string",
+        "description": "Absolute path to image file (local mode only)"
+      },
+      "save_debug": {
+        "type": "boolean",
+        "default": false,
+        "description": "Include debug visualization in response"
+      }
+    }
+  }
+}
+```
+
+**Input priority**: `image_base64` > `image_path` (first present wins)
+
+**URL support**: Deferred to Phase 4.x (would add `httpx` dependency)
+
+#### Output Schema
+
+```json
+{
+  "success": true,
+  "calibrated_image_base64": "...",
+  "debug_image_base64": "...",
+  "detection": { "confidence": 1.0, "markers": [...] },
+  "patches": { "black": {...}, ... },
+  "correction": { "white_balance": [...], "warnings": [...] },
+  "error": null,
+  "details": null
+}
+```
+
+#### Image Size Limits
+
+| Size | Behavior |
+|------|----------|
+| ≤ 5 MB | Process normally |
+| 5-10 MB | Warn in response, process anyway |
+| > 10 MB | Reject with error |
+
+**Rationale**: Base64 adds ~33% overhead. 10MB → 13MB payload. Azure Functions has 100MB limit but we want fast responses.
+
+#### File Structure
+
+```
+src/image_calibrator/
+    mcp_server.py           # MCP server implementation
+
+# Azure Functions artifacts (repo root)
+function_app.py             # Azure Functions entry point
+host.json                   # Azure Functions host config
+```
+
+#### Entry Points
+
+```toml
+[project.scripts]
+image-calibrator = "image_calibrator.cli.main:main"
+image-calibrator-mcp = "image_calibrator.mcp_server:main"
+```
+
+#### Trade-offs
+
+| Decision | Rationale |
+|----------|-----------|
+| Base64 first | Works universally (cloud, local, any client) |
+| Stateless HTTP | Better scalability for Azure Functions |
+| Single file | Simplicity; can refactor later if needed |
+| Optional `mcp` dep | Core library stays light |
+| Return base64 image | Self-contained response, no filesystem dependency |
+| Defer URL support | Avoid `httpx` dependency for now |
+
+#### Dependencies
+
+- Phase 3.5 complete ✅
 
 ---
 
@@ -332,10 +438,10 @@ Deploy as Azure Function or containerized service.
 
 #### Tasks
 
-- [ ] **5.1** Containerize MCP server
-- [ ] **5.2** Azure Function configuration
-- [ ] **5.3** CI/CD pipeline
-- [ ] **5.4** Monitoring and logging
+- [ ] **5.1** Add Azure Functions artifacts (function_app.py, host.json)
+- [ ] **5.2** Configure Flex Consumption plan
+- [ ] **5.3** Set up CI/CD pipeline
+- [ ] **5.4** Add monitoring and logging
 
 ---
 

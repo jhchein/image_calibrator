@@ -194,9 +194,7 @@ def _process_batch(
         if not quiet:
             logger.info(f"Processing: {input_path.name}")
 
-        exit_code = _process_single(
-            input_path, output_path, debug, json_output, quiet=True
-        )
+        exit_code = _process_single(input_path, output_path, debug, json_output, quiet=True)
 
         if exit_code == 0:
             summary.processed += 1
@@ -217,8 +215,7 @@ def _print_summary(summary: BatchSummary, skipped: int) -> None:
     """Print batch processing summary to stderr."""
     total = summary.processed + summary.failed + skipped
     logger.info(
-        f"Batch complete: {summary.processed} processed, "
-        f"{skipped} skipped, {summary.failed} failed (of {total} total)"
+        f"Batch complete: {summary.processed} processed, {skipped} skipped, {summary.failed} failed (of {total} total)"
     )
     if summary.errors:
         logger.info("Failed:")
@@ -294,10 +291,7 @@ def main() -> int:
             return 2
 
         # Count skipped for summary
-        all_files = [
-            f for f in input_path.iterdir()
-            if f.is_file() and f.suffix.lower() in IMAGE_EXTENSIONS
-        ]
+        all_files = [f for f in input_path.iterdir() if f.is_file() and f.suffix.lower() in IMAGE_EXTENSIONS]
         skipped = len(all_files) - len(images)
 
         exit_code, summary = _process_batch(
