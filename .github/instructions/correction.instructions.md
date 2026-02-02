@@ -9,41 +9,61 @@ applyTo: ["src/image_calibrator/correction.py", "tests/test_correction.py"]
 
 Apply color correction to normalize an image based on measured reference patch values.
 
+## History
+
+- **v1.0**: 3-patch correction (Platinum, Off-White, White) with orientation detection
+- **v2.0** (2026-02-01): 5-point neutral correction with ArUco card (no orientation detection needed)
+
+---
+
 ## Reference Values (Target)
 
-| Patch     | sRGB Hex | RGB (0-255)       | Relative Luminance |
-| --------- | -------- | ----------------- | ------------------ |
-| Platinum  | #B3B3B3  | (179, 179, 179)   | 0.45               |
-| Off-White | #F2F2F2  | (242, 242, 242)   | 0.90               |
-| White     | #FFFFFF  | (255, 255, 255)   | 1.00               |
+### Neutral Patches (used for correction)
+
+| Patch      | sRGB            | Relative Luminance |
+| ---------- | --------------- | ------------------ |
+| Black      | (30, 30, 30)    | 0.01               |
+| Dark Gray  | (90, 90, 90)    | 0.10               |
+| Mid Gray   | (128, 128, 128) | 0.21               |
+| Light Gray | (192, 192, 192) | 0.52               |
+| White      | (255, 255, 255) | 1.00               |
+
+### Color Patches (future use, approximate)
+
+| Patch | sRGB            | Notes                    |
+| ----- | --------------- | ------------------------ |
+| Warm  | (230, 150, 80)  | Approximate until measured |
+| Cool  | (80, 180, 200)  | Approximate until measured |
+| Tan   | (200, 175, 145) | Approximate until measured |
+| Slate | (140, 155, 175) | Approximate until measured |
+
+**Note**: Color patch values are nominal sRGB. Actual printed values will vary by printer. For precise color correction, measure printed patches with a colorimeter.
 
 ---
 
 ## Correction Architecture
 
-### Per-Channel LUT Correction (Current Implementation)
+### Per-Channel LUT Correction
 
 The correction uses **three independent tone curves** (R, G, B), each mapping measured values directly to target values. This approach absorbs both white balance and luminance correction into a single step per channel.
 
 **Why per-channel?**
-- Separate WB + luminance tone curve caused issues when WB boosted values before the tone curve (e.g., Platinum at 180 → WB boosted to 238 → tone curve mapped to 255)
-- Per-channel curves handle color cast naturally: if B channel is low, B-curve boosts more aggressively
+- Handles color cast naturally: if B channel is low, B-curve boosts more aggressively
 - Single LUT application per channel is efficient
+- No separate WB step that could cause clipping
 
 ### Data Flow
 
 ```
-CorrectionInput (from detection)
-    ├── white_rgb: tuple[int, int, int]
-    ├── tone_points: list[ToneCurvePoint]  # sorted by measured
-    └── ambiguous_brightness: bool
+list[PatchMeasurement] (from detection)
+    ├── black, dark_gray, mid_gray, light_gray, white
+    └── (optionally) warm, cool, tan, slate
 
-          ↓ compute_correction_from_input()
+          ↓ compute_correction()
 
 CorrectionParams
     ├── channel_curves: {R: ChannelCurve, G: ChannelCurve, B: ChannelCurve}
-    ├── white_balance_factors: tuple (informational only, not applied)
-    ├── tone_curve: list[tuple] (DEPRECATED, kept for backward compat)
+    ├── white_balance_factors: tuple (informational only)
     ├── color_cast: "warm" | "cool" | None
     └── warnings: list[str]
 
@@ -56,50 +76,49 @@ Corrected image (uint8, BGR)
 
 For each channel (R, G, B):
 
-1. Start with black anchor: `(0, 0)`
-2. Add points from `tone_points`: `(measured_rgb[i], target_rgb[i])`
+1. Start with black anchor from measured black patch
+2. Add points from all 5 neutral patches: `(measured_rgb[channel], target_rgb[channel])`
 3. Sort by measured value
 4. Enforce monotonicity: each target ≥ previous target
+5. Interpolate using piecewise linear or monotonic spline
 
 **Example** (warm lighting with low blue):
 ```
-R: [(0, 0), (220, 179), (230, 255)]  # measured Pt=220, W=230
-G: [(0, 0), (202, 179), (214, 255)]
-B: [(0, 0), (180, 179), (192, 255)]  # B channel lower → larger boost
+R: [(25, 30), (95, 90), (135, 128), (200, 192), (240, 255)]
+G: [(28, 30), (88, 90), (125, 128), (188, 192), (230, 255)]
+B: [(20, 30), (75, 90), (110, 128), (170, 192), (205, 255)]  # B lower → larger boost
 ```
 
-### 2-Point vs 3-Point Curves
+### 5-Point vs Fewer Points
 
-| Condition                       | Curve Type | Points Used      |
-| ------------------------------- | ---------- | ---------------- |
-| W > OW > Pt (normal)            | 3-point    | Pt, OW, W        |
-| W ≤ OW (uneven lighting)        | 2-point    | Pt, W only       |
-| OW ≤ Pt                         | Error      | CalibrationError |
+| Condition                     | Curve Type | Points Used                |
+| ----------------------------- | ---------- | -------------------------- |
+| All 5 patches valid           | 5-point    | Black → White              |
+| Some patches invalid/clipped  | N-point    | Valid patches only         |
+| Fewer than 2 valid            | Error      | CalibrationError           |
 
-**Rationale**: When white measures darker than off-white (uneven lighting), including off-white creates non-monotonic curves. Using only Platinum and White guarantees monotonicity.
+**Monotonicity enforcement**: If measured values are out of order (e.g., dark_gray darker than black due to noise), enforce monotonicity by adjusting target values.
 
 ---
 
 ## Anomaly Detection
 
-| Condition           | Threshold            | Warning              | Impact                        |
-| ------------------- | -------------------- | -------------------- | ----------------------------- |
-| White clipped       | measured_white > 250 | `"overexposed"`      | Highlights may be lost        |
-| White too dark      | measured_white < 200 | `"underexposed"`     | Noise amplification risk      |
-| Strong color cast   | \|R-B\| > 20         | `"strong_color_cast"`| Correction may be aggressive  |
-| Platinum too bright | measured_pt > 200    | `"low_contrast"`     | Card may be overexposed       |
-| Platinum too dark   | measured_pt < 150    | `"high_contrast"`    | Scene lighting uneven         |
-| W ≤ OW brightness   | (detected)           | `"ambiguous_brightness"` | Using 2-point fallback    |
+| Condition            | Threshold            | Warning                | Impact                     |
+| -------------------- | -------------------- | ---------------------- | -------------------------- |
+| White clipped        | measured_white > 250 | `"overexposed"`        | Highlights may be lost     |
+| White too dark       | measured_white < 200 | `"underexposed"`       | Noise amplification risk   |
+| Black too bright     | measured_black > 60  | `"low_shadow_contrast"`| Shadow detail may be lost  |
+| Strong color cast    | \|R-B\| > 30 on gray | `"strong_color_cast"`  | Correction may be aggressive |
+| Non-monotonic grays  | (detected)           | `"non_monotonic"`      | Unusual lighting           |
 
 ---
 
 ## Output
 
-- Corrected image in sRGB (uint8, 0-255, BGR format)
+- Corrected image in sRGB (uint8, 0-255, BGR format for OpenCV)
 - `CorrectionParams` with:
   - `channel_curves`: dict of `ChannelCurve` objects (primary correction)
   - `white_balance_factors`: (R, G, B) multipliers (informational only)
-  - `tone_curve`: DEPRECATED list of (input, output) pairs
   - `color_cast`: "warm", "cool", or None
   - `warnings`: list of anomaly warnings
 
@@ -116,16 +135,71 @@ class ChannelCurve:
     points: list[tuple[int, int]]  # (measured, target), sorted by measured
 ```
 
-### ToneCurvePoint
+### PatchMeasurement
 
 ```python
 @dataclass
-class ToneCurvePoint:
-    measured: int           # luminance (for legacy tone_curve)
-    target: int             # luminance
-    measured_rgb: tuple     # full RGB (for per-channel)
-    target_rgb: tuple       # full RGB
-    source: str             # "platinum", "off_white", "white"
+class PatchMeasurement:
+    name: str                       # "black", "dark_gray", etc.
+    expected_rgb: tuple[int, int, int]
+    measured_rgb: tuple[int, int, int]
+    bbox: tuple[int, int, int, int]  # sampling region
+```
+
+---
+
+## Interface
+
+### `compute_correction()`
+
+```python
+def compute_correction(patches: list[PatchMeasurement]) -> CorrectionParams:
+    """Compute per-channel correction from neutral patches.
+
+    Args:
+        patches: List of PatchMeasurement (at least black and white required)
+
+    Returns:
+        CorrectionParams with channel curves and diagnostics
+
+    Raises:
+        CalibrationError: If fewer than 2 valid neutral patches
+    """
+```
+
+### `apply_correction()`
+
+```python
+def apply_correction(
+    image: NDArray[np.uint8],
+    params: CorrectionParams,
+) -> NDArray[np.uint8]:
+    """Apply LUT correction to image.
+
+    Args:
+        image: Input image (BGR, uint8)
+        params: Correction parameters with channel curves
+
+    Returns:
+        Corrected image (BGR, uint8)
+    """
+```
+
+**Implementation**:
+
+```python
+# Build LUTs for each channel
+luts = {}
+for channel in ["R", "G", "B"]:
+    curve = params.channel_curves[channel]
+    lut = build_lut_from_points(curve.points)  # 256-entry lookup table
+    luts[channel] = lut
+
+# Apply LUTs (image is BGR)
+result = image.copy()
+result[:, :, 2] = luts["R"][image[:, :, 2]]  # R channel
+result[:, :, 1] = luts["G"][image[:, :, 1]]  # G channel
+result[:, :, 0] = luts["B"][image[:, :, 0]]  # B channel
 ```
 
 ---
@@ -135,8 +209,25 @@ class ToneCurvePoint:
 - All intermediate operations in floating point
 - Convert to uint8 only at final output
 - Preserve original image; return new array
+- Use `np.interp` for piecewise linear interpolation
 - Log measured values at DEBUG level
-- Monotonicity is enforced in `_build_per_channel_curves()`
+
+---
+
+## Testing Requirements
+
+### Unit Tests
+
+- `compute_correction()` builds valid curves from 5 patches
+- `compute_correction()` handles missing patches gracefully
+- `compute_correction()` detects anomalies (overexposure, color cast)
+- `apply_correction()` maps measured → target correctly
+- LUT interpolation is monotonic
+
+### Integration Tests
+
+- Full correction on sample images with known lighting
+- Verify corrected neutral patches are within tolerance of targets
 
 ```
 

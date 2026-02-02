@@ -10,9 +10,9 @@ Build a tool that normalizes images using a reference color card to reduce uncer
 
 ## Phases
 
-### Phase 1: Validation (Current)
+### Phase 1: Validation (Complete)
 
-Validate detection approach on existing 50-image dataset before committing to implementation or card redesign.
+Validated detection approach. Edge-based detection failed; pivoted to ArUco markers.
 
 #### Tasks
 
@@ -22,31 +22,19 @@ Validate detection approach on existing 50-image dataset before committing to im
   - `src/image_calibrator/` package structure
   - `src/image_calibrator/models.py` — data classes
   - `src/image_calibrator/errors.py` — exception classes
-- [x] **1.3** Implement detection prototype
-  - `src/image_calibrator/detection.py`
-  - Contour detection with loose aspect ratio filtering (1.2–1.8)
-  - Candidate scoring (prefer ~1.414 aspect ratio)
-  - Perspective transform to canonical 800×566
-  - Patch sampling at known positions
+- [x] **1.3** Implement detection prototype (edge-based)
+  - ❌ Failed: 73% detection failure rate on 52 images
 - [x] **1.4** Create validation notebook
-  - `notebooks/exploration.ipynb`
-  - Load sample images from `samples/`
-  - Visualize detection steps (edges, contours, candidates)
-  - Show detected corners overlaid on original
-  - Batch run on all samples
 - [x] **1.5** Run validation and categorize results
-  - ✅ Detected correctly (corners accurate, patches sampled)
-  - ⚠️ Detected but noisy (corners off, color values suspicious)
-  - ❌ Failed to detect (no candidate found)
-- [x] **1.6** Analyze failure cases in notebook
-- [x] **1.7** Implement orientation correction
-  - Brightness-based orientation detection (`detect_orientation()`)
-  - Position-to-identity mapping in `build_correction_input()`
-  - 2-point fallback when brightness order ambiguous
-  - Gradient compensation with confidence gating
-  - Per-channel LUT correction
+- [x] **1.6** Analyze failure cases
+- [x] **1.7** Implement orientation correction (for edge-based detection)
+  - ⚠️ Obsolete: ArUco markers provide orientation via IDs
 - [x] **1.8** Decision: proceed with current card or redesign
-  - Decision: **Redesign with ArUco markers** (see below)
+  - Decision: **Redesign with ArUco markers**
+- [x] **1.9** ArUco card design and validation
+  - Created `card/calibration_card.html` — printable A4 template
+  - Created `card/aruco_*.png` — ArUco marker images
+  - Validated with `scripts/probe_aruco.py` — 6/6 usable images detected (100%)
 
 #### Validation Results (52 images)
 
@@ -148,38 +136,40 @@ Diagnostic output in `output/debug/` includes per-image debug images and `summar
 
 **2-Point Fallback**: When white measures darker than off-white (uneven lighting), use only Platinum + White for tone curve. Guarantees monotonicity.
 
-See [`docs/orientation-correction.md`](orientation-correction.md) for orientation design.
+_Note: These findings apply to the obsolete edge-based v1.0 card. The ArUco v2.0 card eliminates orientation ambiguity via marker IDs._
 
 ---
 
-### Phase 2: Core Library
+### Phase 2: Core Library (Current)
 
-Build the calibration library with detection and color correction.
+Build the calibration library with ArUco-based detection and color correction.
 
 #### Tasks
 
-- [ ] **2.1** Define library API (functions, input/output types)
-- [ ] **2.2** Implement card detection module
-  - Contour detection
-  - Aspect ratio filtering
-  - Rectangle candidate scoring
-  - Perspective transformation
-- [ ] **2.3** Implement color correction module
-  - Patch sampling (center of each third)
-  - White balance calculation (per-channel scaling)
-  - Grey neutralization
-  - Tone curve fitting and application
-- [ ] **2.4** Implement error handling
-  - Card not found
-  - Ambiguous detection (multiple candidates)
-  - Lighting anomaly (clipped values)
-- [ ] **2.5** Unit tests for detection and correction
-- [ ] **2.6** Integration test on sample images
+- [ ] **2.1** Update `models.py` for ArUco architecture
+  - Add `MarkerDetection`, `CardDetection` dataclasses
+  - Update `PatchMeasurement` for 9-patch card
+  - Remove obsolete orientation/gradient types
+- [ ] **2.2** Implement ArUco detection module (`detection.py`)
+  - `detect_card()` — find ArUco markers, compute card quad
+  - `extract_card()` — perspective transform to 800×1131
+  - `sample_patches()` — sample 9 patches at fixed positions
+  - 3-marker fallback (infer 4th corner)
+- [ ] **2.3** Implement color correction module (`correction.py`)
+  - `compute_correction()` — 5-point per-channel curves from neutral patches
+  - `apply_correction()` — LUT-based image correction
+- [ ] **2.4** Implement pipeline orchestration (`calibrate.py`)
+  - `calibrate()` — detect → sample → correct
+- [ ] **2.5** Implement error handling
+  - Card not found (<3 markers)
+  - Patch clipping/anomalies
+- [ ] **2.6** Unit tests for detection and correction
+- [ ] **2.7** Integration test on sample images
 
 #### Dependencies
 
-- Phase 1 complete (detection approach validated)
-- Card design finalized (if redesign needed)
+- Phase 1 complete ✅
+- ArUco card printed and validated ✅
 
 ---
 
