@@ -12,7 +12,7 @@ from numpy.typing import NDArray
 
 from .correction import apply_correction, compute_correction
 from .detection import detect_card, extract_card, sample_patches
-from .errors import CalibrationError, CardNotFoundError
+from .errors import CalibrationError
 from .models import CalibrationResult
 
 logger = logging.getLogger(__name__)

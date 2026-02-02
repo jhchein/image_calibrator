@@ -11,12 +11,7 @@ import numpy as np
 from numpy.typing import NDArray
 
 from .errors import CalibrationError, CardNotFoundError
-from .models import (
-    CardDetection,
-    MarkerDetection,
-    PatchMeasurement,
-    REFERENCE_PATCHES,
-)
+from .models import REFERENCE_PATCHES, CardDetection, MarkerDetection, PatchMeasurement
 
 logger = logging.getLogger(__name__)
 

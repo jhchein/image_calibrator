@@ -2,7 +2,6 @@
 
 import numpy as np
 import pytest
-from pathlib import Path
 
 from image_calibrator.calibrate import calibrate, calibrate_file
 from image_calibrator.models import CalibrationResult

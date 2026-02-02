@@ -282,7 +282,7 @@ class TestComputeWhiteBalance:
         """Warm white has higher B factor."""
         wb = _compute_white_balance((255, 230, 200))
         assert wb[0] == 1.0  # R factor
-        assert wb[1] > 1.0   # G factor (needs boost)
+        assert wb[1] > 1.0  # G factor (needs boost)
         assert wb[2] > wb[1]  # B factor (needs more boost)
 
 

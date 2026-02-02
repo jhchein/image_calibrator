@@ -9,12 +9,7 @@ from typing import Optional
 import numpy as np
 from numpy.typing import NDArray
 
-from .models import (
-    ChannelCurve,
-    CorrectionParams,
-    PatchMeasurement,
-    NEUTRAL_PATCHES,
-)
+from .models import NEUTRAL_PATCHES, ChannelCurve, CorrectionParams, PatchMeasurement
 
 logger = logging.getLogger(__name__)
 
@@ -53,9 +48,7 @@ def compute_correction(patches: list[PatchMeasurement]) -> CorrectionParams:
     neutral_patches = {p.name: p for p in patches if p.name in NEUTRAL_PATCHES}
 
     if len(neutral_patches) < 2:
-        raise ValueError(
-            f"Need at least 2 neutral patches, got {len(neutral_patches)}"
-        )
+        raise ValueError(f"Need at least 2 neutral patches, got {len(neutral_patches)}")
 
     if "black" not in neutral_patches or "white" not in neutral_patches:
         raise ValueError("Must have at least black and white patches")
@@ -125,7 +118,7 @@ def _check_monotonicity(neutral_patches: dict[str, PatchMeasurement]) -> bool:
     for i in range(1, len(brightnesses)):
         if brightnesses[i][1] <= brightnesses[i - 1][1]:
             logger.debug(
-                f"Non-monotonic: {brightnesses[i-1][0]}={brightnesses[i-1][1]:.1f} "
+                f"Non-monotonic: {brightnesses[i - 1][0]}={brightnesses[i - 1][1]:.1f} "
                 f">= {brightnesses[i][0]}={brightnesses[i][1]:.1f}"
             )
             return False

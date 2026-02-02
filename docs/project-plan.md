@@ -173,10 +173,10 @@ Build the calibration library with ArUco-based detection and color correction.
 
 Patch positions measured from actual extracted card image:
 
-| Row | First X | Spacing | Y |
-|-----|---------|---------|---|
-| Neutral (5 patches) | 0.164 | 0.169 | 0.379 |
-| Color (4 patches) | 0.154 | 0.231 | 0.577 |
+| Row                 | First X | Spacing | Y     |
+| ------------------- | ------- | ------- | ----- |
+| Neutral (5 patches) | 0.164   | 0.169   | 0.379 |
+| Color (4 patches)   | 0.154   | 0.231   | 0.577 |
 
 Sample size: 40×40 pixels per patch.
 
@@ -187,17 +187,49 @@ Sample size: 40×40 pixels per patch.
 
 ---
 
-### Phase 3: CLI Interface
+### Phase 3: CLI Interface ✅
 
 Wrap library in command-line interface for local testing and batch processing.
 
 #### Tasks
 
-- [ ] **3.1** Design CLI arguments and options
-- [ ] **3.2** Implement single-image processing
-- [ ] **3.3** Implement output options (file, stdout)
-- [ ] **3.4** Add debug/visualization mode
-- [ ] **3.5** Add JSON output for metadata
+- [x] **3.1** Design CLI arguments and options
+- [x] **3.2** Implement single-image processing
+- [x] **3.3** Implement output options (file, stdout)
+- [x] **3.4** Add debug/visualization mode
+- [x] **3.5** Add JSON output for metadata
+
+#### Implementation Details
+
+| Component | File | Description |
+|-----------|------|-------------|
+| Entry point | `cli/main.py` | argparse-based CLI with --output, --json, --debug, --quiet |
+| Debug overlay | `cli/debug.py` | Draws markers, card quad, status on original image |
+| Tests | `tests/test_cli.py` | 11 tests covering paths, exit codes, JSON output |
+
+#### Usage
+
+```bash
+# Basic
+image-calibrator photo.jpg
+
+# Custom output
+image-calibrator photo.jpg -o corrected.jpg
+
+# With debug overlay
+image-calibrator photo.jpg --debug
+
+# JSON metadata to stdout
+image-calibrator photo.jpg --json
+```
+
+#### Exit Codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | Success |
+| 1 | Calibration failed (card not found, etc.) |
+| 2 | Error (file not found, I/O error, etc.) |
 
 ---
 

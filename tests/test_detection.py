@@ -1,19 +1,16 @@
 """Unit tests for detection module."""
 
 import numpy as np
-import pytest
 
 from image_calibrator.detection import (
     CANONICAL_HEIGHT,
     CANONICAL_WIDTH,
     PATCH_POSITIONS,
-    _compute_card_quad,
     _infer_missing_corner,
     detect_card,
     extract_card,
     sample_patches,
 )
-from image_calibrator.models import MarkerDetection
 
 
 class TestDetectCard:
@@ -46,8 +43,8 @@ class TestInferMissingCorner:
     def test_infer_missing_top_left(self):
         """Can infer top-left from other 3 corners."""
         corners = {
-            1: np.array([100, 0]),    # TR
-            2: np.array([0, 100]),    # BL
+            1: np.array([100, 0]),  # TR
+            2: np.array([0, 100]),  # BL
             3: np.array([100, 100]),  # BR
         }
         result = _infer_missing_corner(corners, 0)
@@ -57,9 +54,9 @@ class TestInferMissingCorner:
     def test_infer_missing_bottom_right(self):
         """Can infer bottom-right from other 3 corners."""
         corners = {
-            0: np.array([0, 0]),      # TL
-            1: np.array([100, 0]),    # TR
-            2: np.array([0, 100]),    # BL
+            0: np.array([0, 0]),  # TL
+            1: np.array([100, 0]),  # TR
+            2: np.array([0, 100]),  # BL
         }
         result = _infer_missing_corner(corners, 3)
         expected = np.array([100, 100])  # BR
@@ -72,12 +69,15 @@ class TestExtractCard:
     def test_output_dimensions(self):
         """Extracted card has canonical dimensions."""
         image = np.random.randint(0, 256, (480, 640, 3), dtype=np.uint8)
-        card_quad = np.array([
-            [100, 50],   # TL
-            [540, 50],   # TR
-            [100, 430],  # BL
-            [540, 430],  # BR
-        ], dtype=np.float32)
+        card_quad = np.array(
+            [
+                [100, 50],  # TL
+                [540, 50],  # TR
+                [100, 430],  # BL
+                [540, 430],  # BR
+            ],
+            dtype=np.float32,
+        )
 
         result = extract_card(image, card_quad)
 
@@ -111,7 +111,7 @@ class TestSamplePatches:
             dtype=np.uint8,
         )
         # Set BGR values
-        card_image[:, :, 0] = 50   # B
+        card_image[:, :, 0] = 50  # B
         card_image[:, :, 1] = 100  # G
         card_image[:, :, 2] = 150  # R
 

@@ -6,7 +6,6 @@ from typing import Literal, Optional
 import numpy as np
 from numpy.typing import NDArray
 
-
 # ============================================================================
 # Type Aliases
 # ============================================================================
@@ -116,14 +115,7 @@ class PatchMeasurement:
 
     def color_difference(self) -> float:
         """Calculate Euclidean distance between expected and measured RGB."""
-        return float(
-            np.sqrt(
-                sum(
-                    (e - m) ** 2
-                    for e, m in zip(self.expected_rgb, self.measured_rgb)
-                )
-            )
-        )
+        return float(np.sqrt(sum((e - m) ** 2 for e, m in zip(self.expected_rgb, self.measured_rgb))))
 
     def to_dict(self) -> dict:
         """Convert to dictionary for JSON serialization."""
