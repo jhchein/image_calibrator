@@ -7,7 +7,14 @@ from unittest.mock import patch
 
 import numpy as np
 
-from image_calibrator.cli.main import _get_debug_path, _get_output_path, main
+from image_calibrator.cli.main import (
+    _discover_images,
+    _get_batch_output_path,
+    _get_debug_path,
+    _get_output_path,
+    _is_skippable,
+    main,
+)
 from image_calibrator.models import CalibrationResult, CardDetection
 
 
@@ -162,3 +169,192 @@ class TestDebugOverlay:
 
         # Original should be unchanged
         assert np.all(image == 0)
+
+
+class TestIsSkippable:
+    """Tests for _is_skippable."""
+
+    def test_calibrated_suffix_skipped(self) -> None:
+        """Files ending with _calibrated are skipped."""
+        assert _is_skippable(Path("photo_calibrated.jpg")) is True
+
+    def test_debug_suffix_skipped(self) -> None:
+        """Files ending with _debug are skipped."""
+        assert _is_skippable(Path("photo_debug.jpg")) is True
+
+    def test_calibrated_debug_suffix_skipped(self) -> None:
+        """Files ending with _calibrated_debug are skipped."""
+        assert _is_skippable(Path("photo_calibrated_debug.jpg")) is True
+
+    def test_regular_file_not_skipped(self) -> None:
+        """Regular files are not skipped."""
+        assert _is_skippable(Path("photo.jpg")) is False
+        assert _is_skippable(Path("IMG_1234.JPG")) is False
+
+    def test_case_insensitive(self) -> None:
+        """Skip logic is case-insensitive."""
+        assert _is_skippable(Path("photo_CALIBRATED.jpg")) is True
+        assert _is_skippable(Path("photo_DEBUG.png")) is True
+
+
+class TestDiscoverImages:
+    """Tests for _discover_images."""
+
+    def test_finds_jpg_files(self, tmp_path: Path) -> None:
+        """Discovers .jpg files."""
+        (tmp_path / "photo1.jpg").touch()
+        (tmp_path / "photo2.JPG").touch()
+        images = _discover_images(tmp_path)
+        assert len(images) == 2
+
+    def test_finds_png_files(self, tmp_path: Path) -> None:
+        """Discovers .png files."""
+        (tmp_path / "photo.png").touch()
+        images = _discover_images(tmp_path)
+        assert len(images) == 1
+
+    def test_skips_calibrated_files(self, tmp_path: Path) -> None:
+        """Skips files with _calibrated suffix."""
+        (tmp_path / "photo.jpg").touch()
+        (tmp_path / "photo_calibrated.jpg").touch()
+        images = _discover_images(tmp_path)
+        assert len(images) == 1
+        assert images[0].name == "photo.jpg"
+
+    def test_skips_debug_files(self, tmp_path: Path) -> None:
+        """Skips files with _debug suffix."""
+        (tmp_path / "photo.jpg").touch()
+        (tmp_path / "photo_debug.jpg").touch()
+        images = _discover_images(tmp_path)
+        assert len(images) == 1
+
+    def test_skips_non_image_files(self, tmp_path: Path) -> None:
+        """Skips non-image files."""
+        (tmp_path / "photo.jpg").touch()
+        (tmp_path / "readme.txt").touch()
+        (tmp_path / "data.json").touch()
+        images = _discover_images(tmp_path)
+        assert len(images) == 1
+
+    def test_returns_sorted(self, tmp_path: Path) -> None:
+        """Returns images sorted alphabetically."""
+        (tmp_path / "c.jpg").touch()
+        (tmp_path / "a.jpg").touch()
+        (tmp_path / "b.jpg").touch()
+        images = _discover_images(tmp_path)
+        assert [p.name for p in images] == ["a.jpg", "b.jpg", "c.jpg"]
+
+
+class TestBatchOutputPath:
+    """Tests for _get_batch_output_path."""
+
+    def test_same_dir_when_no_output_dir(self, tmp_path: Path) -> None:
+        """Uses input directory when output_dir is None."""
+        input_path = tmp_path / "photo.jpg"
+        result = _get_batch_output_path(input_path, None)
+        assert result == tmp_path / "photo_calibrated.jpg"
+
+    def test_uses_output_dir(self, tmp_path: Path) -> None:
+        """Uses specified output directory."""
+        input_path = tmp_path / "input" / "photo.jpg"
+        output_dir = tmp_path / "output"
+        result = _get_batch_output_path(input_path, output_dir)
+        assert result == output_dir / "photo_calibrated.jpg"
+
+
+class TestBatchMode:
+    """Integration tests for batch/directory mode."""
+
+    def test_directory_mode_processes_images(self, tmp_path: Path, monkeypatch) -> None:
+        """Directory input processes all images."""
+        # Create test images
+        (tmp_path / "photo1.jpg").touch()
+        (tmp_path / "photo2.jpg").touch()
+
+        mock_result = CalibrationResult(
+            success=True,
+            normalized_image=np.zeros((100, 100, 3), dtype=np.uint8),
+            detection=CardDetection(success=True, confidence=1.0),
+        )
+
+        with patch("image_calibrator.cli.main.calibrate_file", return_value=mock_result):
+            with patch("image_calibrator.cli.main.save_result", return_value=True):
+                monkeypatch.setattr(sys, "argv", ["image-calibrator", str(tmp_path)])
+                exit_code = main()
+
+        assert exit_code == 0
+
+    def test_directory_mode_skips_calibrated(self, tmp_path: Path, monkeypatch) -> None:
+        """Directory mode skips _calibrated files."""
+        (tmp_path / "photo.jpg").touch()
+        (tmp_path / "photo_calibrated.jpg").touch()
+
+        call_count = 0
+
+        def mock_calibrate(path):
+            nonlocal call_count
+            call_count += 1
+            return CalibrationResult(
+                success=True,
+                normalized_image=np.zeros((100, 100, 3), dtype=np.uint8),
+            )
+
+        with patch("image_calibrator.cli.main.calibrate_file", side_effect=mock_calibrate):
+            with patch("image_calibrator.cli.main.save_result", return_value=True):
+                monkeypatch.setattr(sys, "argv", ["image-calibrator", str(tmp_path)])
+                main()
+
+        # Only the original photo.jpg should be processed
+        assert call_count == 1
+
+    def test_output_flag_errors_with_directory(self, tmp_path: Path, monkeypatch) -> None:
+        """--output (-o) errors when input is directory."""
+        (tmp_path / "photo.jpg").touch()
+
+        monkeypatch.setattr(
+            sys, "argv",
+            ["image-calibrator", str(tmp_path), "-o", str(tmp_path / "out.jpg")]
+        )
+        exit_code = main()
+
+        assert exit_code == 2
+
+    def test_output_dir_flag_errors_with_file(self, tmp_path: Path, monkeypatch) -> None:
+        """--output-dir errors when input is file."""
+        input_path = tmp_path / "photo.jpg"
+        input_path.touch()
+
+        monkeypatch.setattr(
+            sys, "argv",
+            ["image-calibrator", str(input_path), "--output-dir", str(tmp_path)]
+        )
+        exit_code = main()
+
+        assert exit_code == 2
+
+    def test_empty_directory_returns_2(self, tmp_path: Path, monkeypatch) -> None:
+        """Empty directory returns exit code 2."""
+        monkeypatch.setattr(sys, "argv", ["image-calibrator", str(tmp_path)])
+        exit_code = main()
+
+        assert exit_code == 2
+
+    def test_partial_failure_returns_1(self, tmp_path: Path, monkeypatch) -> None:
+        """If some images fail, returns exit code 1."""
+        (tmp_path / "good.jpg").touch()
+        (tmp_path / "bad.jpg").touch()
+
+        def mock_calibrate(path):
+            if "good" in str(path):
+                return CalibrationResult(
+                    success=True,
+                    normalized_image=np.zeros((100, 100, 3), dtype=np.uint8),
+                )
+            return CalibrationResult(success=False, error="card_not_found")
+
+        with patch("image_calibrator.cli.main.calibrate_file", side_effect=mock_calibrate):
+            with patch("image_calibrator.cli.main.save_result", return_value=True):
+                monkeypatch.setattr(sys, "argv", ["image-calibrator", str(tmp_path)])
+                exit_code = main()
+
+        assert exit_code == 1

@@ -233,23 +233,24 @@ image-calibrator photo.jpg --json
 
 ---
 
-### Phase 3.5: Batch Processing
+### Phase 3.5: Batch Processing ✅
 
 Extend CLI to process directories of images.
 
 #### Tasks
 
-- [ ] **3.5.1** Add `--output-dir` argument
-- [ ] **3.5.2** Implement `_is_skippable()` and `_discover_images()`
-- [ ] **3.5.3** Implement `_process_batch()` with summary
-- [ ] **3.5.4** Update `main()` to route file vs directory
-- [ ] **3.5.5** Add batch tests
+- [x] **3.5.1** Add `--output-dir` argument
+- [x] **3.5.2** Implement `_is_skippable()` and `_discover_images()`
+- [x] **3.5.3** Implement `_process_batch()` with summary
+- [x] **3.5.4** Update `main()` to route file vs directory
+- [x] **3.5.5** Add batch tests (19 new tests)
 
 #### Design
 
 **Input Detection**: `Path.is_dir()` distinguishes file vs directory mode.
 
 **File Discovery**:
+
 ```python
 IMAGE_EXTENSIONS: frozenset[str] = frozenset({".jpg", ".jpeg", ".png"})
 SKIP_SUFFIXES: tuple[str, ...] = ("_calibrated", "_debug")
@@ -258,6 +259,7 @@ SKIP_SUFFIXES: tuple[str, ...] = ("_calibrated", "_debug")
 **Skip Logic**: Files ending with `_calibrated` or `_debug` are excluded.
 
 **CLI Changes**:
+
 ```
 image-calibrator <path> [options]
 
@@ -273,12 +275,13 @@ Constraint:
 
 **Output Routing**:
 
-| Input | `--output-dir` | Output Location |
-|-------|----------------|-----------------|
-| `samples/photo.jpg` | (none) | `samples/photo_calibrated.jpg` |
-| `samples/photo.jpg` | `output/` | `output/photo_calibrated.jpg` |
+| Input               | `--output-dir` | Output Location                |
+| ------------------- | -------------- | ------------------------------ |
+| `samples/photo.jpg` | (none)         | `samples/photo_calibrated.jpg` |
+| `samples/photo.jpg` | `output/`      | `output/photo_calibrated.jpg`  |
 
 **Summary Output** (to stderr):
+
 ```
 Batch complete: 5 processed, 2 skipped, 1 failed
 Failed:
@@ -287,21 +290,21 @@ Failed:
 
 **Exit Codes** (batch mode):
 
-| Code | Meaning |
-|------|---------|
-| 0 | All images processed successfully |
-| 1 | Some images failed calibration (partial success) |
-| 2 | Fatal error (bad args, directory not found, etc.) |
+| Code | Meaning                                           |
+| ---- | ------------------------------------------------- |
+| 0    | All images processed successfully                 |
+| 1    | Some images failed calibration (partial success)  |
+| 2    | Fatal error (bad args, directory not found, etc.) |
 
 #### Trade-offs
 
-| Decision | Rationale |
-|----------|-----------|
-| No `--dry-run` | Low value, adds complexity |
-| No recursion | Flat directories are typical use case |
-| No parallelism | Simplicity; I/O bound anyway |
-| `--output` errors on directory | Prevents ambiguity |
-| Summary to stderr | stdout reserved for JSON |
+| Decision                       | Rationale                             |
+| ------------------------------ | ------------------------------------- |
+| No `--dry-run`                 | Low value, adds complexity            |
+| No recursion                   | Flat directories are typical use case |
+| No parallelism                 | Simplicity; I/O bound anyway          |
+| `--output` errors on directory | Prevents ambiguity                    |
+| Summary to stderr              | stdout reserved for JSON              |
 
 #### Dependencies
 
