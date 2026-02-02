@@ -201,11 +201,11 @@ Wrap library in command-line interface for local testing and batch processing.
 
 #### Implementation Details
 
-| Component | File | Description |
-|-----------|------|-------------|
-| Entry point | `cli/main.py` | argparse-based CLI with --output, --json, --debug, --quiet |
-| Debug overlay | `cli/debug.py` | Draws markers, card quad, status on original image |
-| Tests | `tests/test_cli.py` | 11 tests covering paths, exit codes, JSON output |
+| Component     | File                | Description                                                |
+| ------------- | ------------------- | ---------------------------------------------------------- |
+| Entry point   | `cli/main.py`       | argparse-based CLI with --output, --json, --debug, --quiet |
+| Debug overlay | `cli/debug.py`      | Draws markers, card quad, status on original image         |
+| Tests         | `tests/test_cli.py` | 11 tests covering paths, exit codes, JSON output           |
 
 #### Usage
 
@@ -225,11 +225,87 @@ image-calibrator photo.jpg --json
 
 #### Exit Codes
 
+| Code | Meaning                                   |
+| ---- | ----------------------------------------- |
+| 0    | Success                                   |
+| 1    | Calibration failed (card not found, etc.) |
+| 2    | Error (file not found, I/O error, etc.)   |
+
+---
+
+### Phase 3.5: Batch Processing
+
+Extend CLI to process directories of images.
+
+#### Tasks
+
+- [ ] **3.5.1** Add `--output-dir` argument
+- [ ] **3.5.2** Implement `_is_skippable()` and `_discover_images()`
+- [ ] **3.5.3** Implement `_process_batch()` with summary
+- [ ] **3.5.4** Update `main()` to route file vs directory
+- [ ] **3.5.5** Add batch tests
+
+#### Design
+
+**Input Detection**: `Path.is_dir()` distinguishes file vs directory mode.
+
+**File Discovery**:
+```python
+IMAGE_EXTENSIONS: frozenset[str] = frozenset({".jpg", ".jpeg", ".png"})
+SKIP_SUFFIXES: tuple[str, ...] = ("_calibrated", "_debug")
+```
+
+**Skip Logic**: Files ending with `_calibrated` or `_debug` are excluded.
+
+**CLI Changes**:
+```
+image-calibrator <path> [options]
+
+Positional:
+  path              Image file OR directory containing images
+
+New Option:
+  --output-dir DIR  Output directory for batch mode (default: same as input)
+
+Constraint:
+  --output (-o) errors when path is a directory
+```
+
+**Output Routing**:
+
+| Input | `--output-dir` | Output Location |
+|-------|----------------|-----------------|
+| `samples/photo.jpg` | (none) | `samples/photo_calibrated.jpg` |
+| `samples/photo.jpg` | `output/` | `output/photo_calibrated.jpg` |
+
+**Summary Output** (to stderr):
+```
+Batch complete: 5 processed, 2 skipped, 1 failed
+Failed:
+  samples/dark.jpg: card_not_found
+```
+
+**Exit Codes** (batch mode):
+
 | Code | Meaning |
 |------|---------|
-| 0 | Success |
-| 1 | Calibration failed (card not found, etc.) |
-| 2 | Error (file not found, I/O error, etc.) |
+| 0 | All images processed successfully |
+| 1 | Some images failed calibration (partial success) |
+| 2 | Fatal error (bad args, directory not found, etc.) |
+
+#### Trade-offs
+
+| Decision | Rationale |
+|----------|-----------|
+| No `--dry-run` | Low value, adds complexity |
+| No recursion | Flat directories are typical use case |
+| No parallelism | Simplicity; I/O bound anyway |
+| `--output` errors on directory | Prevents ambiguity |
+| Summary to stderr | stdout reserved for JSON |
+
+#### Dependencies
+
+- Phase 3 complete ✅
 
 ---
 

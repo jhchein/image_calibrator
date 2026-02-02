@@ -8,7 +8,7 @@ import cv2
 import numpy as np
 from numpy.typing import NDArray
 
-from ..models import CalibrationResult, CardDetection, PatchMeasurement
+from ..models import CalibrationResult, CardDetection
 
 # Colors (BGR)
 COLOR_SUCCESS = (0, 200, 0)  # Green

@@ -3,16 +3,11 @@
 import json
 import sys
 from pathlib import Path
-from unittest.mock import MagicMock, patch
+from unittest.mock import patch
 
 import numpy as np
-import pytest
 
-from image_calibrator.cli.main import (
-    _get_debug_path,
-    _get_output_path,
-    main,
-)
+from image_calibrator.cli.main import _get_debug_path, _get_output_path, main
 from image_calibrator.models import CalibrationResult, CardDetection
 
 
@@ -102,9 +97,7 @@ class TestMainCLI:
 
         assert exit_code == 1
 
-    def test_json_output_writes_to_stdout(
-        self, tmp_path: Path, monkeypatch, capsys
-    ) -> None:
+    def test_json_output_writes_to_stdout(self, tmp_path: Path, monkeypatch, capsys) -> None:
         """--json flag outputs CalibrationResult as JSON."""
         input_path = tmp_path / "test.jpg"
         input_path.touch()
@@ -117,9 +110,7 @@ class TestMainCLI:
 
         with patch("image_calibrator.cli.main.calibrate_file", return_value=mock_result):
             with patch("image_calibrator.cli.main.save_result", return_value=True):
-                monkeypatch.setattr(
-                    sys, "argv", ["image-calibrator", str(input_path), "--json"]
-                )
+                monkeypatch.setattr(sys, "argv", ["image-calibrator", str(input_path), "--json"])
                 main()
 
         captured = capsys.readouterr()
@@ -145,9 +136,7 @@ class TestMainCLI:
             with patch("image_calibrator.cli.main.save_result", return_value=True):
                 with patch("cv2.imread", return_value=mock_image):
                     with patch("cv2.imwrite", return_value=True) as mock_write:
-                        monkeypatch.setattr(
-                            sys, "argv", ["image-calibrator", str(input_path), "--debug"]
-                        )
+                        monkeypatch.setattr(sys, "argv", ["image-calibrator", str(input_path), "--debug"])
                         main()
 
         # Check debug image was written
