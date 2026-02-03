@@ -312,33 +312,34 @@ Failed:
 
 ---
 
-### Phase 4: MCP Server
+### Phase 4: MCP Server (Complete)
 
 Expose calibration as an MCP tool for agent/LLM invocation.
 
 #### Architecture Decision
 
 Use the **self-hosted MCP SDK** approach (not Azure Functions MCP extension) for portability:
+
 - Same code runs locally (stdio) and in Azure (streamable-http)
 - No vendor lock-in
 - Uses official `mcp` Python SDK
 
 #### Transport Strategy
 
-| Mode | Transport | Use Case |
-|------|-----------|----------|
-| Local (stdio) | stdio | CLI tools, VS Code, GitHub Copilot |
-| Azure Function | streamable-http (stateless) | Cloud deployment, API access |
+| Mode           | Transport                   | Use Case                           |
+| -------------- | --------------------------- | ---------------------------------- |
+| Local (stdio)  | stdio                       | CLI tools, VS Code, GitHub Copilot |
+| Azure Function | streamable-http (stateless) | Cloud deployment, API access       |
 
 #### Tasks
 
-- [ ] **4.1** Add `mcp[cli]` to optional dependencies
-- [ ] **4.2** Implement `mcp_server.py` with `calibrate_image` tool
-- [ ] **4.3** Handle base64 input/output with cv2
-- [ ] **4.4** Add `--http` flag for transport selection
-- [ ] **4.5** Add entry point `image-calibrator-mcp`
-- [ ] **4.6** Test locally with MCP Inspector
-- [ ] **4.7** Add Azure Functions scaffolding (function_app.py, host.json)
+- [x] **4.1** Add `mcp[cli]` to optional dependencies
+- [x] **4.2** Implement `mcp_server.py` with `calibrate_image` tool
+- [x] **4.3** Handle base64 input/output with cv2
+- [x] **4.4** Add `--http` flag for transport selection
+- [x] **4.5** Add entry point `image-calibrator-mcp`
+- [x] **4.6** Test locally with MCP Inspector
+- [x] **4.7** Add Azure Functions scaffolding (host.json, azure_functions/)
 
 #### Tool Schema
 
@@ -388,11 +389,11 @@ Use the **self-hosted MCP SDK** approach (not Azure Functions MCP extension) for
 
 #### Image Size Limits
 
-| Size | Behavior |
-|------|----------|
-| ≤ 5 MB | Process normally |
+| Size    | Behavior                         |
+| ------- | -------------------------------- |
+| ≤ 5 MB  | Process normally                 |
 | 5-10 MB | Warn in response, process anyway |
-| > 10 MB | Reject with error |
+| > 10 MB | Reject with error                |
 
 **Rationale**: Base64 adds ~33% overhead. 10MB → 13MB payload. Azure Functions has 100MB limit but we want fast responses.
 
@@ -417,14 +418,14 @@ image-calibrator-mcp = "image_calibrator.mcp_server:main"
 
 #### Trade-offs
 
-| Decision | Rationale |
-|----------|-----------|
-| Base64 first | Works universally (cloud, local, any client) |
-| Stateless HTTP | Better scalability for Azure Functions |
-| Single file | Simplicity; can refactor later if needed |
-| Optional `mcp` dep | Core library stays light |
+| Decision            | Rationale                                         |
+| ------------------- | ------------------------------------------------- |
+| Base64 first        | Works universally (cloud, local, any client)      |
+| Stateless HTTP      | Better scalability for Azure Functions            |
+| Single file         | Simplicity; can refactor later if needed          |
+| Optional `mcp` dep  | Core library stays light                          |
 | Return base64 image | Self-contained response, no filesystem dependency |
-| Defer URL support | Avoid `httpx` dependency for now |
+| Defer URL support   | Avoid `httpx` dependency for now                  |
 
 #### Dependencies
 

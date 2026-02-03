@@ -18,9 +18,13 @@ dev = [
     "ipykernel",
     "matplotlib",
 ]
+mcp = [
+    "mcp[cli]>=1.0",
+]
 
 [project.scripts]
 image-calibrator = "image_calibrator.cli.main:main"
+image-calibrator-mcp = "image_calibrator.mcp_server:main"
 
 [build-system]
 requires = ["hatchling"]

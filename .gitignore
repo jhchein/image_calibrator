@@ -42,6 +42,7 @@ output/
 *.jpeg
 *.png
 !docs/**/*.png
+!card/*.png
 
 # Logs
 logs/
@@ -50,3 +51,9 @@ logs/
 # OS
 .DS_Store
 Thumbs.db
+
+# Azure Functions
+local.settings.json
+.python_packages/
+
+.pytest_cache/
