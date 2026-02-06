@@ -433,16 +433,150 @@ image-calibrator-mcp = "image_calibrator.mcp_server:main"
 
 ---
 
-### Phase 5: Deployment (Future)
+### Phase 5: Azure Deployment (Future)
 
-Deploy as Azure Function or containerized service.
+Deploy `mcp_server.py` as a self-hosted MCP server on Azure Functions (Flex Consumption) via `azd up`. Goal: anyone can clone the repo and spin up their own Function to use with Azure AI Foundry agents, Gemini, ChatGPT, etc.
+
+#### Architecture Decision (2026-02-06)
+
+**Self-hosted MCP server** (custom handler), not Functions MCP extension.
+
+| Consideration     | Self-hosted (chosen)                                 | MCP Extension                                      |
+| ----------------- | ---------------------------------------------------- | -------------------------------------------------- |
+| Code changes      | None — existing `mcp_server.py` runs as-is           | Must rewrite tool in `@app.generic_trigger` syntax |
+| Tool definition   | Single source (`mcp_server.py`)                      | Duplicated in Functions-specific format            |
+| Local dev         | `python -m image_calibrator.mcp_server` (stdio/HTTP) | `func start` only                                  |
+| Portability       | Same code: VS Code, local HTTP, Azure                | Azure Functions only                               |
+| Extension bundle  | Standard                                             | Experimental                                       |
+| AI Foundry compat | ✅ Same endpoint                                     | ✅ Same endpoint                                   |
+| `azd up`          | ✅                                                   | ✅                                                 |
+
+**Rationale**: The MCP server already exists, is tested, and supports both stdio and HTTP transports. The extension approach would require rewriting the tool definition in a different syntax with no functional benefit. Self-hosted is the canonical Microsoft-recommended path for existing MCP SDK servers.
+
+**Reference**: [Azure-Samples/mcp-sdk-functions-hosting-python](https://github.com/Azure-Samples/mcp-sdk-functions-hosting-python)
+
+#### Hosting Model
+
+```
+Azure Functions (Flex Consumption)
+    └── Custom Handler
+        └── python -m image_calibrator.mcp_server --http
+            └── FastMCP (streamable-http, stateless)
+                └── calibrate_image tool
+                    └── calibrate() from core library
+```
+
+- Functions host receives HTTP → proxies to custom handler (MCP server process)
+- `configurationProfile: "mcp-custom-handler"` auto-configures proxying, routes, route prefix
+- Flex Consumption: pay-per-use, auto-scale, 0 cost at rest
+- Built-in auth via App Service (Entra ID) — implements MCP authorization spec
+
+#### Repo Layout (Monorepo with Boundary)
+
+```
+image_calibrator/                 ← repo root
+├── src/                          ← SDK + CLI (unchanged)
+├── tests/                        ← SDK tests (unchanged)
+├── infra/                        ← Azure IaC (new)
+│   ├── main.bicep                ← Subscription-scoped entry point
+│   ├── abbreviations.json        ← Resource name abbreviations
+│   └── app/
+│       ├── mcp.bicep             ← Function App (Flex Consumption)
+│       ├── vnet.bicep            ← Optional VNet
+│       ├── storage-PrivateEndpoint.bicep
+│       └── rbac.bicep            ← Role assignments
+├── azure.yaml                    ← azd service manifest
+├── host.json                     ← Functions host config (update)
+├── local.settings.json           ← Local dev settings (existing)
+└── requirements.txt              ← Azure deployment dependencies (update)
+```
+
+The `infra/` directory is self-contained. The SDK knows nothing about Azure. Someone who just wants the library ignores `infra/`.
 
 #### Tasks
 
-- [ ] **5.1** Add Azure Functions artifacts (function_app.py, host.json)
-- [ ] **5.2** Configure Flex Consumption plan
-- [ ] **5.3** Set up CI/CD pipeline
-- [ ] **5.4** Add monitoring and logging
+- [ ] **5.1** Update `host.json` to use `mcp-custom-handler` configuration profile
+- [ ] **5.2** Create `azure.yaml` (azd service definition)
+- [ ] **5.3** Create `infra/main.bicep` (resource group, storage, app plan, function app, monitoring)
+- [ ] **5.4** Create `infra/app/mcp.bicep` (Flex Consumption function app with custom handler)
+- [ ] **5.5** Create `infra/app/rbac.bicep` (managed identity role assignments)
+- [ ] **5.6** Update `requirements.txt` for deployment dependencies (opencv-python-headless)
+- [ ] **5.7** Remove obsolete `azure_functions/` directory and `function.json`
+- [ ] **5.8** Add `.vscode/mcp.json` for local + remote server testing
+- [ ] **5.9** Test `func start` locally with Azurite
+- [ ] **5.10** Test `azd up` end-to-end deployment
+- [ ] **5.11** Verify AI Foundry agent can call deployed MCP endpoint
+
+#### `host.json` (target)
+
+```json
+{
+  "version": "2.0",
+  "configurationProfile": "mcp-custom-handler",
+  "customHandler": {
+    "description": {
+      "defaultExecutablePath": "python",
+      "arguments": ["-m", "image_calibrator.mcp_server", "--http"]
+    }
+  }
+}
+```
+
+Using `configurationProfile: "mcp-custom-handler"` auto-sets:
+
+- `http.enableProxying` → `true`
+- `http.routes` → `[{ "route": "{*route}" }]`
+- `extensions.http.routePrefix` → `""`
+
+#### `azure.yaml` (target)
+
+```yaml
+name: image-calibrator
+metadata:
+  template: image-calibrator-mcp@0.0.1
+services:
+  mcp:
+    project: .
+    language: python
+    host: function
+```
+
+#### Authentication
+
+| Mode        | Mechanism                               | Use case                      |
+| ----------- | --------------------------------------- | ----------------------------- |
+| Default     | Function key (`x-functions-key` header) | Quick testing, MCP Inspector  |
+| Production  | Built-in auth (Entra ID)                | AI Foundry agents, multi-user |
+| Development | Anonymous                               | Local `func start`            |
+
+AI Foundry agents connect using Entra ID. VS Code / MCP Inspector use function keys.
+
+#### OpenCV Deployment Note
+
+Azure Functions requires `opencv-python-headless` (no GUI dependencies). The `requirements.txt` used for deployment should list this instead of `opencv-python`. The `pyproject.toml` continues to use `opencv-python` for local dev with debug visualization.
+
+#### Trade-offs
+
+| Decision                            | Rationale                                                |
+| ----------------------------------- | -------------------------------------------------------- |
+| Self-hosted over MCP extension      | No code duplication; server already exists and works     |
+| Flex Consumption plan               | Pay-per-use, auto-scale, ideal for bursty MCP tool calls |
+| Monorepo with `infra/` boundary     | One repo, clear separation, no version coordination      |
+| No CI/CD in Phase 5                 | Manual `azd up` is sufficient; CI/CD is Phase 6 material |
+| No API Management                   | Overkill for "everyone deploys their own" model          |
+| VNet optional                       | `azd env set VNET_ENABLED true` for network isolation    |
+| `opencv-python-headless` for deploy | No X11/GUI deps on Linux Function host                   |
+
+#### Dependencies
+
+- Phase 4 complete ✅
+
+#### Success Criteria
+
+- `azd up` provisions Function App and deploys MCP server in under 5 minutes
+- `azd down` cleans up all resources
+- MCP endpoint responds to `calibrate_image` tool call via HTTP
+- AI Foundry agent can invoke the tool successfully
 
 ---
 

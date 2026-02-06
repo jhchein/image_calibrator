@@ -1,0 +1,22 @@
+{
+  // Disable Pylance linting (keep only for IntelliSense)
+  "python.analysis.typeCheckingMode": "off",
+  "python.analysis.diagnosticMode": "openFilesOnly",
+
+  // Disable Flake8 (use Ruff instead)
+  "flake8.enabled": false,
+
+  // Use Ruff for linting and formatting
+  "[python]": {
+    "editor.defaultFormatter": "charliermarsh.ruff",
+    "editor.formatOnSave": true,
+    "editor.codeActionsOnSave": {
+      "source.fixAll": "explicit",
+      "source.organizeImports": "explicit"
+    }
+  },
+
+  // Ruff native server settings
+  "ruff.nativeServer": "on",
+  "ruff.lineLength": 120
+}
