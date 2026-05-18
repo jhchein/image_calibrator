@@ -1,5 +1,5 @@
 ---
-applyTo: ["src/image_calibrator/detection.py", "tests/test_detection.py"]
+applyTo: "src/image_calibrator/detection.py, tests/test_detection.py"
 ---
 
 # Detection Module Instructions

@@ -1,5 +1,5 @@
 ---
-applyTo: ["src/image_calibrator/calibrate.py", "tests/test_calibrate.py"]
+applyTo: "src/image_calibrator/calibrate.py, tests/test_calibrate.py"
 ---
 
 # Calibration Pipeline Instructions
@@ -31,59 +31,61 @@ CalibrationResult(success=True, normalized_image=...)
 ## Function: `calibrate()`
 
 **Signature**:
+
 ```python
 def calibrate(
     image: NDArray[np.uint8],
     debug: bool = False,
 ) -> CalibrationResult:
     """Full calibration pipeline with automatic orientation handling.
-    
+
     Args:
         image: Input image as BGR numpy array
         debug: If True, include debug information
-    
+
     Returns:
         CalibrationResult with normalized image or error information
     """
 ```
 
 **Implementation**:
+
 ```python
 def calibrate(image: NDArray[np.uint8], debug: bool = False) -> CalibrationResult:
     try:
         # Step 1: Detect card
         logger.info("Detecting reference card...")
         detection = detect_card(image, debug=debug)
-        
+
         # Step 2: Extract perspective-corrected card
         card_image = extract_card(image, detection.card_corners)
         logger.info(f"Card detected with confidence {detection.confidence:.3f}")
-        
+
         # Step 3: Sample RGB measurements (position-indexed, no labels)
         measurements, patches_debug = sample_patches(card_image, debug=debug)
-        
+
         # Step 4: Assign semantic labels based on brightness order
         #         This automatically handles 180° rotation
         patches = assign_patch_labels(measurements)
-        
+
         for patch in patches:
             logger.debug(f"  {patch.name}: measured={patch.measured_rgb}, expected={patch.expected_rgb}")
-        
+
         # Step 5: Compute correction parameters
         logger.info("Computing correction parameters...")
         correction = compute_correction(patches)
-        
+
         if correction.warnings:
             logger.warning(f"Correction warnings: {correction.warnings}")
         if correction.color_cast:
             logger.info(f"Detected color cast: {correction.color_cast}")
-        
+
         # Step 6: Apply correction to original image
         logger.info("Applying correction...")
         normalized = apply_correction(image, correction)
-        
+
         logger.info("Calibration complete")
-        
+
         return CalibrationResult(
             success=True,
             normalized_image=normalized,
@@ -91,7 +93,7 @@ def calibrate(image: NDArray[np.uint8], debug: bool = False) -> CalibrationResul
             patches=patches,
             correction=correction,
         )
-    
+
     except CardNotFoundError as e:
         logger.error(f"Card not found: {e.message}")
         return CalibrationResult(
@@ -99,7 +101,7 @@ def calibrate(image: NDArray[np.uint8], debug: bool = False) -> CalibrationResul
             error="card_not_found",
             details=e.details,
         )
-    
+
     except CalibrationError as e:
         logger.error(f"Calibration error: {e.message}")
         return CalibrationResult(
@@ -107,7 +109,7 @@ def calibrate(image: NDArray[np.uint8], debug: bool = False) -> CalibrationResul
             error="calibration_error",
             details=e.details,
         )
-    
+
     except Exception as e:
         logger.exception("Unexpected error during calibration")
         return CalibrationResult(
@@ -124,11 +126,13 @@ def calibrate(image: NDArray[np.uint8], debug: bool = False) -> CalibrationResul
 **Automatic**: Handled transparently by `assign_patch_labels()`
 
 No manual intervention needed:
+
 - ✅ Correctly oriented card → labels assigned normally
 - ✅ Upside-down card → labels assigned in reverse
 - ❌ Ambiguous lighting → raises `CalibrationError`
 
 **Removed logic**:
+
 - ❌ Manual `validate_patch_order()` call
 - ❌ Corner flipping with `flip_corners_180()`
 - ❌ Re-extraction after orientation check
@@ -141,11 +145,13 @@ No manual intervention needed:
 ## Error Handling
 
 ### `CardNotFoundError`
+
 **Cause**: No rectangle matching card criteria found
 **Action**: Return `CalibrationResult(success=False, error="card_not_found")`
 **User guidance**: Check card visibility, contrast, lighting
 
 ### `CalibrationError` (Ambiguous Orientation)
+
 **Cause**: Patch brightnesses neither ascending nor descending
 **Example**: Pt=219, OW=220, W=200
 **Action**: Return `CalibrationResult(success=False, error="calibration_error")`
@@ -153,6 +159,7 @@ No manual intervention needed:
 **User guidance**: Re-photograph with better lighting
 
 ### Generic Exception
+
 **Cause**: Unexpected internal error
 **Action**: Return `CalibrationResult(success=False, error="internal_error")`
 **Details**: Include exception message
@@ -164,6 +171,7 @@ No manual intervention needed:
 **Purpose**: Convenience wrapper for file-based calibration
 
 **Signature**:
+
 ```python
 def calibrate_file(
     image_path: Union[str, Path],
@@ -171,18 +179,19 @@ def calibrate_file(
     debug: bool = False,
 ) -> CalibrationResult:
     """Calibrate image from file path.
-    
+
     Args:
         image_path: Path to input image
         output_path: Optional path to save normalized image
         debug: If True, include debug information
-    
+
     Returns:
         CalibrationResult
     """
 ```
 
 **Implementation**:
+
 ```python
 def calibrate_file(
     image_path: Union[str, Path],
@@ -190,7 +199,7 @@ def calibrate_file(
     debug: bool = False,
 ) -> CalibrationResult:
     image_path = Path(image_path)
-    
+
     # Load image
     image = cv2.imread(str(image_path))
     if image is None:
@@ -199,17 +208,17 @@ def calibrate_file(
             error="file_not_found",
             details=f"Could not load image: {image_path}",
         )
-    
+
     # Run calibration
     result = calibrate(image, debug=debug)
-    
+
     # Save output if requested and successful
     if result.success and output_path is not None:
         output_path = Path(output_path)
         output_path.parent.mkdir(parents=True, exist_ok=True)
         cv2.imwrite(str(output_path), result.normalized_image)
         logger.info(f"Saved calibrated image to: {output_path}")
-    
+
     return result
 ```
 
@@ -220,6 +229,7 @@ def calibrate_file(
 ### Integration Tests
 
 **Test: Correctly oriented card**
+
 ```python
 def test_calibrate_correct_orientation():
     # Card with patches: Pt(left), OW(middle), W(right)
@@ -230,6 +240,7 @@ def test_calibrate_correct_orientation():
 ```
 
 **Test: Upside-down card (180° rotation)**
+
 ```python
 def test_calibrate_flipped_orientation():
     # Card with patches: W(left), OW(middle), Pt(right)
@@ -240,6 +251,7 @@ def test_calibrate_flipped_orientation():
 ```
 
 **Test: Ambiguous lighting**
+
 ```python
 def test_calibrate_ambiguous_orientation():
     # Mock patches with non-monotonic brightnesses
@@ -263,6 +275,7 @@ def test_calibrate_ambiguous_orientation():
 ## Logging
 
 **Level: INFO**
+
 - "Detecting reference card..."
 - "Card detected with confidence X.XXX"
 - "Computing correction parameters..."
@@ -271,10 +284,13 @@ def test_calibrate_ambiguous_orientation():
 - "Calibration complete"
 
 **Level: WARNING**
+
 - "Correction warnings: {warnings}"
 
 **Level: DEBUG**
+
 - Per-patch measurements
 
 **Level: ERROR**
+
 - Error conditions with context

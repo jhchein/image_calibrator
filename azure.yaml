@@ -1,0 +1,8 @@
+name: image-calibrator
+metadata:
+  template: image-calibrator-mcp@0.0.1
+services:
+  mcp:
+    project: .
+    language: python
+    host: function

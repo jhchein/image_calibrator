@@ -11,8 +11,14 @@ Usage:
 """
 
 import base64
+import json
 import logging
+import os
 import sys
+import threading
+import time
+import urllib.error
+import urllib.request
 from pathlib import Path
 
 import cv2
@@ -26,6 +32,11 @@ logger = logging.getLogger(__name__)
 # Image size limits (in bytes)
 WARN_SIZE_BYTES = 5 * 1024 * 1024  # 5 MB
 MAX_SIZE_BYTES = 10 * 1024 * 1024  # 10 MB
+
+LOCAL_SMOKE_TEST_URL = "http://localhost:7071/mcp"
+LOCAL_SMOKE_TEST_TIMEOUT = 2
+LOCAL_SMOKE_TEST_MAX_ATTEMPTS = 10
+LOCAL_SMOKE_TEST_DELAY_SECONDS = 0.5
 
 
 def _decode_base64_image(data: str) -> np.ndarray:
@@ -286,6 +297,48 @@ def _create_mcp_server():
     return mcp
 
 
+def _should_run_local_smoke_test() -> bool:
+    return (
+        os.getenv("AZURE_FUNCTIONS_ENVIRONMENT") == "Development"
+        and os.getenv("MCP_LOCAL_SMOKE_TEST") == "1"
+    )
+
+
+def _run_local_smoke_test() -> None:
+    url = os.getenv("MCP_LOCAL_SMOKE_TEST_URL", LOCAL_SMOKE_TEST_URL)
+    payload = {"jsonrpc": "2.0", "method": "tools/list", "id": 1}
+    data = json.dumps(payload).encode("utf-8")
+    headers = {
+        "Content-Type": "application/json",
+        "Accept": "application/json",
+    }
+
+    for attempt in range(1, LOCAL_SMOKE_TEST_MAX_ATTEMPTS + 1):
+        try:
+            request = urllib.request.Request(url, data=data, headers=headers, method="POST")
+            with urllib.request.urlopen(request, timeout=LOCAL_SMOKE_TEST_TIMEOUT) as response:
+                body = response.read().decode("utf-8")
+
+            result = json.loads(body)
+            tools = result.get("result", {}).get("tools", [])
+            if any(tool.get("name") == "calibrate_image" for tool in tools):
+                logger.info("Local MCP smoke test passed.")
+                return
+
+            logger.warning("Local MCP smoke test failed: calibrate_image missing.")
+            return
+        except Exception as exc:
+            if attempt >= LOCAL_SMOKE_TEST_MAX_ATTEMPTS:
+                logger.warning(
+                    "Local MCP smoke test failed after %d attempts: %s",
+                    LOCAL_SMOKE_TEST_MAX_ATTEMPTS,
+                    exc,
+                )
+                return
+
+            time.sleep(LOCAL_SMOKE_TEST_DELAY_SECONDS)
+
+
 def main():
     """MCP server entry point."""
     # Configure logging
@@ -301,6 +354,10 @@ def main():
     # Select transport based on args
     if "--http" in sys.argv:
         logger.info("Starting MCP server with streamable-http transport...")
+        if _should_run_local_smoke_test():
+            logger.info("Local MCP smoke test enabled.")
+            thread = threading.Thread(target=_run_local_smoke_test, daemon=True)
+            thread.start()
         mcp.run(transport="streamable-http")
     else:
         # Default: stdio for local usage

@@ -1,27 +1,14 @@
 {
   "version": "2.0",
-  "logging": {
-    "applicationInsights": {
-      "samplingSettings": {
-        "isEnabled": true,
-        "excludedTypes": "Request"
-      }
-    }
-  },
-  "extensionBundle": {
-    "id": "Microsoft.Azure.Functions.ExtensionBundle",
-    "version": "[4.*, 5.0.0)"
-  },
-  "extensions": {
-    "http": {
-      "routePrefix": ""
-    }
-  },
+  "configurationProfile": "mcp-custom-handler",
   "customHandler": {
     "description": {
       "defaultExecutablePath": "python",
       "arguments": ["-m", "image_calibrator.mcp_server", "--http"]
     },
-    "enableForwardingHttpRequest": true
+    "http": {
+      "DefaultAuthorizationLevel": "anonymous"
+    },
+    "port": 8000
   }
 }

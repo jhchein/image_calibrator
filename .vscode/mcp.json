@@ -1,4 +1,13 @@
 {
-  "inputs": [],
-  "servers": {}
+  "servers": {
+    "image-calibrator-local": {
+      "type": "stdio",
+      "command": "uv",
+      "args": ["run", "image-calibrator-mcp"]
+    },
+    "image-calibrator-remote": {
+      "type": "http",
+      "url": "https://<FUNCTION_APP_NAME>.azurewebsites.net/mcp"
+    }
+  }
 }

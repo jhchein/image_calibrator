@@ -13,6 +13,7 @@ from image_calibrator.mcp_server import (
     _check_image_size,
     _decode_base64_image,
     _encode_image_base64,
+    _should_run_local_smoke_test,
 )
 
 
@@ -184,3 +185,21 @@ class TestMCPServerCreation:
 
         assert mcp is not None
         assert mcp.name == "image-calibrator"
+
+
+class TestLocalSmokeTestGating:
+    """Tests for local smoke test gating logic."""
+
+    def test_smoke_test_disabled_by_default(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        """Defaults to disabled when environment variables are unset."""
+        monkeypatch.delenv("AZURE_FUNCTIONS_ENVIRONMENT", raising=False)
+        monkeypatch.delenv("MCP_LOCAL_SMOKE_TEST", raising=False)
+
+        assert _should_run_local_smoke_test() is False
+
+    def test_smoke_test_enabled_for_local_dev(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        """Enabled only when both local dev gates are set."""
+        monkeypatch.setenv("AZURE_FUNCTIONS_ENVIRONMENT", "Development")
+        monkeypatch.setenv("MCP_LOCAL_SMOKE_TEST", "1")
+
+        assert _should_run_local_smoke_test() is True

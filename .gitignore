@@ -27,7 +27,8 @@ ENV/
 
 # IDE
 .idea/
-# .vscode/
+.vscode/
+!.vscode/mcp.json
 *.swp
 *.swo
 
@@ -57,3 +58,8 @@ local.settings.json
 .python_packages/
 
 .pytest_cache/
+
+# Azurite
+__azurite_db_*
+__blobstorage_*
+__queuestorage_*

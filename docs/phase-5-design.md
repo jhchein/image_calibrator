@@ -383,7 +383,7 @@ Add exception for `.vscode/mcp.json`:
 
 Current content is correct:
 
-```
+```text
 numpy>=1.26
 opencv-python-headless>=4.9
 pillow>=10.0
@@ -624,6 +624,7 @@ Prerequisites:
 
 - Azure Functions Core Tools v4.5.0+
 - Azurite running (`azurite --silent`)
+- Local smoke test enabled (`MCP_LOCAL_SMOKE_TEST=1` in `local.settings.json`)
 
 ```bash
 func start
@@ -634,7 +635,12 @@ Expected: Functions host starts, launches MCP server as custom handler. Send tes
 ```bash
 curl -X POST http://localhost:7071/mcp \
   -H "Content-Type: application/json" \
+  -H "Accept: application/json" \
   -d '{"jsonrpc":"2.0","method":"tools/list","id":1}'
+
+When `MCP_LOCAL_SMOKE_TEST=1` and `AZURE_FUNCTIONS_ENVIRONMENT=Development`,
+the MCP server runs a local-only `tools/list` smoke test on startup. Override the
+URL with `MCP_LOCAL_SMOKE_TEST_URL` if you are not using the default Functions port.
 ```
 
 ### Deployment testing (Task 5.10)

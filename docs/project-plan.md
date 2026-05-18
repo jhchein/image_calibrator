@@ -483,6 +483,8 @@ image_calibrator/                 ← repo root
 │   └── app/
 │       ├── mcp.bicep             ← Function App (Flex Consumption)
 │       ├── vnet.bicep            ← Optional VNet
+│       ├── functionapp-PrivateEndpoint.bicep
+│       ├── entra.bicep
 │       ├── storage-PrivateEndpoint.bicep
 │       └── rbac.bicep            ← Role assignments
 ├── azure.yaml                    ← azd service manifest
@@ -495,14 +497,14 @@ The `infra/` directory is self-contained. The SDK knows nothing about Azure. Som
 
 #### Tasks
 
-- [ ] **5.1** Update `host.json` to use `mcp-custom-handler` configuration profile
-- [ ] **5.2** Create `azure.yaml` (azd service definition)
-- [ ] **5.3** Create `infra/main.bicep` (resource group, storage, app plan, function app, monitoring)
-- [ ] **5.4** Create `infra/app/mcp.bicep` (Flex Consumption function app with custom handler)
-- [ ] **5.5** Create `infra/app/rbac.bicep` (managed identity role assignments)
-- [ ] **5.6** Update `requirements.txt` for deployment dependencies (opencv-python-headless)
-- [ ] **5.7** Remove obsolete `azure_functions/` directory and `function.json`
-- [ ] **5.8** Add `.vscode/mcp.json` for local + remote server testing
+- [x] **5.1** Update `host.json` to use `mcp-custom-handler` configuration profile
+- [x] **5.2** Create `azure.yaml` (azd service definition)
+- [x] **5.3** Create `infra/main.bicep` (resource group, storage, app plan, function app, monitoring)
+- [x] **5.4** Create `infra/app/mcp.bicep` (Flex Consumption function app with custom handler)
+- [x] **5.5** Create `infra/app/rbac.bicep` (managed identity role assignments)
+- [x] **5.6** Update `requirements.txt` for deployment dependencies (opencv-python-headless)
+- [x] **5.7** Remove obsolete `azure_functions/` directory and `function.json`
+- [x] **5.8** Add `.vscode/mcp.json` for local + remote server testing
 - [ ] **5.9** Test `func start` locally with Azurite
 - [ ] **5.10** Test `azd up` end-to-end deployment
 - [ ] **5.11** Verify AI Foundry agent can call deployed MCP endpoint
@@ -517,7 +519,11 @@ The `infra/` directory is self-contained. The SDK knows nothing about Azure. Som
     "description": {
       "defaultExecutablePath": "python",
       "arguments": ["-m", "image_calibrator.mcp_server", "--http"]
-    }
+    },
+    "http": {
+      "DefaultAuthorizationLevel": "anonymous"
+    },
+    "port": 8000
   }
 }
 ```
@@ -543,13 +549,13 @@ services:
 
 #### Authentication
 
-| Mode        | Mechanism                               | Use case                      |
-| ----------- | --------------------------------------- | ----------------------------- |
-| Default     | Function key (`x-functions-key` header) | Quick testing, MCP Inspector  |
-| Production  | Built-in auth (Entra ID)                | AI Foundry agents, multi-user |
-| Development | Anonymous                               | Local `func start`            |
+| Mode         | Mechanism                           | Use case                                 |
+| ------------ | ----------------------------------- | ---------------------------------------- |
+| Entra ID     | Built-in auth (Easy Auth)           | Default; AI Foundry agents, VS Code      |
+| Function key | Azure Functions key in header/query | External AI platforms, non-OAuth clients |
+| Anonymous    | No auth                             | Local dev/test only                      |
 
-AI Foundry agents connect using Entra ID. VS Code / MCP Inspector use function keys.
+Default auth is Entra ID. Use function keys only when clients cannot complete OAuth.
 
 #### OpenCV Deployment Note
 
